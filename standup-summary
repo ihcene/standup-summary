@@ -1,0 +1,45 @@
+#!/bin/bash
+# Generate an informal standup summary from git history and Claude sessions.
+#
+# Configuration via environment variables:
+#   STANDUP_PROJECT_DIR   Absolute path to the git repo to analyze (required)
+#   STANDUP_GIT_AUTHOR    Git author name to filter commits (default: git config user.name)
+#   STANDUP_OUTPUT_DIR    Where to write the summary file (default: /tmp)
+
+set -u
+
+PROJECT_DIR="${STANDUP_PROJECT_DIR:?Set STANDUP_PROJECT_DIR to your git repo path}"
+OUTPUT_DIR="${STANDUP_OUTPUT_DIR:-/tmp}"
+GIT_AUTHOR="${STANDUP_GIT_AUTHOR:-$(git -C "$PROJECT_DIR" config user.name)}"
+
+CLAUDE_BIN="$(command -v claude || echo "$HOME/.local/bin/claude")"
+NOTIFIER="$(command -v terminal-notifier || true)"
+
+SESSIONS_DIR="$HOME/.claude/projects/$(echo "$PROJECT_DIR" | sed 's|/|-|g')"
+
+unset CLAUDECODE
+
+PROMPT="Prepare an informal standup summary paragraph of what I did since the last standup. The git author to look for is \"$GIT_AUTHOR\". Monday covers Thursday+Friday, Wednesday covers Monday+Tuesday, Friday covers Wednesday+Thursday. Check ALL of these sources for the relevant days:
+- \`git log --all --author=\"$GIT_AUTHOR\"\` to find commits across ALL local branches (including unpushed work)
+- \`gh pr list --author=@me --state=all\` for PRs opened, merged, or reviewed
+- \`git branch -a\` to spot any work-in-progress branches
+- Claude sessions in $SESSIONS_DIR (filter .jsonl files modified during the relevant days, then scan ALL user messages in each session, not just the first one, to capture resumed sessions used for different tasks)
+Format it as a short, natural paragraph per day. Do not mention embarrassing or personal sessions. Do not include PR numbers or issue numbers. Focus on bug fixes, features, CI improvements, ticket investigations, and support work. Output the summary directly, ready to paste into a standup chat."
+
+cd "$PROJECT_DIR" || exit 1
+
+SUMMARY=$("$CLAUDE_BIN" -p "$PROMPT" --output-format text)
+
+OUTFILE="$OUTPUT_DIR/standup-summary-$(date +%Y-%m-%d).md"
+
+if [ -n "$SUMMARY" ]; then
+  echo "$SUMMARY" > "$OUTFILE"
+  if [ -n "$NOTIFIER" ] && [ -x "$NOTIFIER" ]; then
+    "$NOTIFIER" -title "Standup Ready" -message "Summary saved to $OUTFILE" -sound Glass -open "file://$OUTFILE"
+  fi
+else
+  if [ -n "$NOTIFIER" ] && [ -x "$NOTIFIER" ]; then
+    "$NOTIFIER" -title "Standup Error" -message "Failed to generate summary" -sound Basso
+  fi
+  exit 1
+fi
