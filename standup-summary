@@ -24,18 +24,45 @@ PROMPT="Prepare an informal standup summary paragraph of what I did since the la
 - \`gh pr list --author=@me --state=all\` for PRs opened, merged, or reviewed
 - \`git branch -a\` to spot any work-in-progress branches
 - Claude sessions in $SESSIONS_DIR (filter .jsonl files modified during the relevant days, then scan ALL user messages in each session, not just the first one, to capture resumed sessions used for different tasks)
-Format it as a short, natural paragraph per day. Do not mention embarrassing or personal sessions. Do not include PR numbers or issue numbers. Focus on bug fixes, features, CI improvements, ticket investigations, and support work. Output the summary directly, ready to paste into a standup chat."
+Format it as a short, natural paragraph per day. Do not mention embarrassing or personal sessions. Do not include PR numbers or issue numbers. Focus on bug fixes, features, CI improvements, ticket investigations, and support work. Bold sparingly with Markdown **double asterisks**: only the main topic of each item, as a short name of one to four words (for example **flaky CI jobs** or **CSV export**). Never bold verbs, outcomes like merged, whole phrases or more than one term per sentence; most sentences should have no bold at all. Output the summary directly, ready to paste into a standup chat."
 
 cd "$PROJECT_DIR" || exit 1
 
 SUMMARY=$("$CLAUDE_BIN" -p "$PROMPT" --output-format text)
 
 OUTFILE="$OUTPUT_DIR/standup-summary-$(date +%Y-%m-%d).md"
+HTMLFILE="${OUTFILE%.md}.html"
+
+render_html() {
+  {
+    cat <<HTML
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Standup $(date +%Y-%m-%d)</title>
+<style>
+  body { font: 17px/1.6 -apple-system, BlinkMacSystemFont, sans-serif; max-width: 46rem; margin: 3rem auto; padding: 0 1.5rem; color: #1d1d1f; background: #fafafa; }
+  h1 { font-size: 1.4rem; }
+  strong { color: #0b57d0; }
+  @media (prefers-color-scheme: dark) { body { color: #e8e8ed; background: #1c1c1e; } strong { color: #8ab4f8; } }
+</style>
+</head>
+<body>
+<h1>Standup $(date +%Y-%m-%d)</h1>
+HTML
+    perl -0pe 's/&/&amp;/g; s/</&lt;/g; s/>/&gt;/g; s/\*\*(.+?)\*\*/<strong>$1<\/strong>/gs; s/\A\s+|\s+\z//g; s/\n\s*\n/<\/p>\n<p>/g; s/\A/<p>/; s/\z/<\/p>\n/' "$1"
+    echo "</body>"
+    echo "</html>"
+  } > "$2"
+}
 
 if [ -n "$SUMMARY" ]; then
   echo "$SUMMARY" > "$OUTFILE"
+  render_html "$OUTFILE" "$HTMLFILE"
+  open "$HTMLFILE"
   if [ -n "$NOTIFIER" ] && [ -x "$NOTIFIER" ]; then
-    "$NOTIFIER" -title "Standup Ready" -message "Summary saved to $OUTFILE" -sound Glass -open "file://$OUTFILE"
+    "$NOTIFIER" -title "Standup Ready" -message "Summary saved to $HTMLFILE" -sound Glass -open "file://$HTMLFILE"
   fi
 else
   if [ -n "$NOTIFIER" ] && [ -x "$NOTIFIER" ]; then

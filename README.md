@@ -32,7 +32,7 @@ The script is configured through environment variables:
 |---|---|---|
 | `STANDUP_PROJECT_DIR` | Absolute path to the git repo to analyze | **required** |
 | `STANDUP_GIT_AUTHOR` | Git author name to filter commits | `git config user.name` |
-| `STANDUP_OUTPUT_DIR` | Directory where the summary markdown file is written | `/tmp` |
+| `STANDUP_OUTPUT_DIR` | Directory where the summary Markdown and HTML files are written | `/tmp` |
 
 ## Run it once to test
 
@@ -40,7 +40,7 @@ The script is configured through environment variables:
 STANDUP_PROJECT_DIR=/absolute/path/to/your/repo ~/bin/standup-summary
 ```
 
-The summary will be written to `$STANDUP_OUTPUT_DIR/standup-summary-YYYY-MM-DD.md` and a notification will pop up when it's ready.
+The summary will be written to `$STANDUP_OUTPUT_DIR/standup-summary-YYYY-MM-DD.md`, rendered as an HTML page next to it (`.html`) with the main topics in bold, and opened in your browser. A notification will pop up when it's ready.
 
 ## Schedule it with launchd
 
@@ -71,7 +71,7 @@ The script sends a prompt to Claude Code asking it to inspect:
 - `git branch -a` for any work-in-progress branches
 - Claude Code session files in `~/.claude/projects/<encoded-project-path>/` for the relevant days, scanning all user messages in each session (not just the first one) so resumed sessions used for different tasks are captured
 
-Claude then writes a short paragraph per day and saves it to the output file.
+Claude then writes a short paragraph per day and saves it to the output file, bolding the main topic of each item.
 
 ## License
 
